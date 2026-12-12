@@ -9,7 +9,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Kunden-Zeiterfassung</title>
 
-  <!-- Dynamisches PWA Manifest für Android "Zum Startbildschirm hinzufügen" -->
+  <!-- App Icons & Dynamisches PWA Manifest für Android "Zum Startbildschirm hinzufügen" -->
+  <link rel="icon" id="app-favicon" type="image/png" />
+  <link rel="apple-touch-icon" id="app-apple-icon" />
   <link rel="manifest" id="pwa-manifest" />
 
   <!-- Tailwind CSS -->
@@ -127,6 +129,24 @@
       <div class="bg-white rounded-3xl p-6 shadow-sm border border-m3-surfaceContainerHigh flex flex-col items-center text-center relative overflow-hidden">
         <span class="text-xs font-semibold uppercase tracking-wider text-m3-onSurfaceVariant mb-1">Aktuelle Einsatzdauer</span>
 
+        <!-- Aktiver Kundenname Banner (nur sichtbar wenn Timer läuft) -->
+        <div id="active-customer-banner" class="hidden w-full mt-1 mb-1 px-4 py-2.5 rounded-2xl bg-m3-primaryContainer/60 border border-m3-primary/20 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0 text-left">
+            <span class="material-symbols-outlined text-m3-primary text-xl shrink-0">business_center</span>
+            <div class="min-w-0">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-m3-onPrimaryContainer/70">Aktiver Kunde</p>
+              <p id="active-customer-name" class="text-base font-bold text-m3-onPrimaryContainer truncate">Kunde</p>
+            </div>
+          </div>
+          <button
+            onclick="openActiveCustomerEditModal()"
+            title="Kundenname korrigieren"
+            class="p-2 rounded-xl hover:bg-m3-primary/10 text-m3-primary shrink-0 flex items-center gap-1 text-xs font-semibold"
+          >
+            <span class="material-symbols-outlined text-base">edit</span>
+          </button>
+        </div>
+
         <!-- Live Timer -->
         <div id="live-timer" class="font-mono text-5xl sm:text-6xl font-bold tracking-tight text-m3-onSurface my-2 tabular-nums">
           00:00:00
@@ -134,11 +154,17 @@
 
         <!-- Startzeit Info -->
         <div id="active-start-info" class="text-sm text-m3-onSurfaceVariant min-h-[20px] flex items-center justify-center gap-1.5">
-          <span>Tippe auf Start, um Zeit &amp; Ort zu erfassen</span>
+          <span>Tippe auf Start, um Kunden &amp; Ort zu erfassen</span>
+        </div>
+
+        <!-- Hinweis für gesperrtes Display / Hosentasche -->
+        <div id="background-safe-hint" class="hidden mt-2.5 px-3 py-1.5 rounded-xl bg-m3-surfaceContainer text-[11px] font-medium text-m3-onSurfaceVariant flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-sm text-m3-primary">lock_clock</span>
+          <span>Läuft auch bei gesperrtem Display zuverlässig weiter</span>
         </div>
 
         <!-- Großer Android Action Button (Start / Stopp) -->
-        <div class="mt-7 mb-2 relative flex items-center justify-center">
+        <div class="mt-6 mb-2 relative flex items-center justify-center">
           <div id="btn-pulse" class="hidden absolute inset-0 rounded-full bg-m3-error pulse-ring"></div>
           <button
             id="main-action-btn"
@@ -185,38 +211,25 @@
         </div>
       </div>
 
-      <!-- Kundenname & Notiz Eingabe -->
-      <div class="bg-white rounded-3xl p-5 shadow-sm border border-m3-surfaceContainerHigh space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-m3-onSurface flex items-center gap-2">
-            <span class="material-symbols-outlined text-m3-primary text-xl">business_center</span>
-            <span>Einsatzdetails (optional)</span>
-          </h2>
-          <span class="text-[11px] text-m3-onSurfaceVariant bg-m3-surfaceContainer px-2 py-0.5 rounded-full">Jederzeit änderbar</span>
-        </div>
-
-        <div>
-          <label for="customer-input" class="block text-xs font-semibold text-m3-onSurfaceVariant mb-1.5">Kundenname / Firma</label>
-          <div class="relative">
-            <input
-              type="text"
-              id="customer-input"
-              oninput="saveDraftInputs()"
-              placeholder="z. B. Müller GmbH oder Baustelle Nord"
-              class="w-full rounded-2xl bg-m3-surfaceContainer/70 border border-m3-outline/30 px-4 py-3 text-sm text-m3-onSurface placeholder:text-m3-outline focus:outline-none focus:border-m3-primary focus:bg-white transition-colors"
-            />
+      <!-- Kurzanleitung für den Einsatzablauf -->
+      <div class="bg-white rounded-3xl p-5 shadow-sm border border-m3-surfaceContainerHigh space-y-3">
+        <h2 class="text-sm font-bold text-m3-onSurface flex items-center gap-2">
+          <span class="material-symbols-outlined text-m3-primary text-xl">bolt</span>
+          <span>Schneller Ablauf beim Kunden</span>
+        </h2>
+        <div class="grid grid-cols-1 gap-2.5 text-xs text-m3-onSurfaceVariant">
+          <div class="flex items-center gap-3 bg-m3-surfaceContainer/50 p-3 rounded-2xl">
+            <span class="w-6 h-6 rounded-full bg-m3-primary text-m3-onPrimary font-bold flex items-center justify-center shrink-0">1</span>
+            <span>Auf <strong class="text-m3-onSurface">START</strong> tippen &amp; <strong class="text-m3-onSurface">Kundennamen</strong> eingeben (GPS startet sofort).</span>
           </div>
-        </div>
-
-        <div>
-          <label for="note-input" class="block text-xs font-semibold text-m3-onSurfaceVariant mb-1.5">Tätigkeit / Notiz</label>
-          <textarea
-            id="note-input"
-            rows="2"
-            oninput="saveDraftInputs()"
-            placeholder="z. B. Wartung Anlage, Beratung vor Ort..."
-            class="w-full rounded-2xl bg-m3-surfaceContainer/70 border border-m3-outline/30 px-4 py-2.5 text-sm text-m3-onSurface placeholder:text-m3-outline focus:outline-none focus:border-m3-primary focus:bg-white transition-colors resize-none"
-          ></textarea>
+          <div class="flex items-center gap-3 bg-m3-surfaceContainer/50 p-3 rounded-2xl">
+            <span class="w-6 h-6 rounded-full bg-m3-primary text-m3-onPrimary font-bold flex items-center justify-center shrink-0">2</span>
+            <span>Handy sperren &amp; einstecken – die Zeit läuft anhand der Systemuhr exakt weiter.</span>
+          </div>
+          <div class="flex items-center gap-3 bg-m3-surfaceContainer/50 p-3 rounded-2xl">
+            <span class="w-6 h-6 rounded-full bg-m3-primary text-m3-onPrimary font-bold flex items-center justify-center shrink-0">3</span>
+            <span>Auf <strong class="text-m3-onSurface">STOPP</strong> tippen &amp; kurz eintragen, <strong class="text-m3-onSurface">was erledigt wurde</strong>.</span>
+          </div>
         </div>
       </div>
 
@@ -230,7 +243,7 @@
         <div>
           <p class="text-xs font-semibold text-m3-onPrimaryContainer/80 uppercase tracking-wider">Gesamtzeit erfasst</p>
           <p id="total-duration-summary" class="text-2xl font-bold text-m3-onPrimaryContainer font-mono mt-0.5">00:00 Std.</p>
-          <p id="today-duration-summary" class="text-xs text-m3-onPrimaryContainer/80 mt-0.5">Heute: 00:00 Std.</p>
+          <p id="today-duration-summary" class="text-xs text-m3-onPrimaryContainer/80 mt-0.5">Heute: 00:00 Std. (0 Einsätze)</p>
         </div>
 
         <button
@@ -249,7 +262,7 @@
           type="text"
           id="search-log-input"
           oninput="renderLogs()"
-          placeholder="Nach Kunde, Ort oder Datum suchen..."
+          placeholder="Nach Kunde, Tätigkeit, Ort oder Datum suchen..."
           class="w-full rounded-2xl bg-white border border-m3-surfaceContainerHigh pl-11 pr-4 py-3 text-sm text-m3-onSurface placeholder:text-m3-outline focus:outline-none focus:border-m3-primary"
         />
       </div>
@@ -263,6 +276,46 @@
 
     <!-- ==================== TAB 3: INFO / ANDROID APP ==================== -->
     <section id="view-info" class="hidden space-y-4">
+
+      <!-- App-Icon für Android Startbildschirm anpassen -->
+      <div class="bg-white rounded-3xl p-5 shadow-sm border border-m3-surfaceContainerHigh space-y-4">
+        <div class="flex items-center gap-3">
+          <canvas id="icon-preview-canvas" width="96" height="96" class="w-14 h-14 rounded-2xl shadow-md shrink-0"></canvas>
+          <div>
+            <h2 class="text-base font-bold text-m3-onSurface">Startbildschirm-Icon anpassen</h2>
+            <p class="text-xs text-m3-onSurfaceVariant">Wähle Farbe &amp; Symbol für dein Android-Icon</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-m3-onSurfaceVariant mb-1.5">Icon-Farbe</label>
+            <div class="flex items-center gap-2" id="icon-color-picker">
+              <button type="button" onclick="setIconConfig({ bg: '#006A6A', accent: '#9CF1F0' })" class="w-8 h-8 rounded-full bg-[#006A6A] ring-2 ring-offset-2 ring-[#006A6A] transition-transform active:scale-90" title="Petrol"></button>
+              <button type="button" onclick="setIconConfig({ bg: '#1B5E20', accent: '#A5D6A7' })" class="w-8 h-8 rounded-full bg-[#1B5E20] transition-transform active:scale-90" title="Grün"></button>
+              <button type="button" onclick="setIconConfig({ bg: '#0D47A1', accent: '#90CAF9' })" class="w-8 h-8 rounded-full bg-[#0D47A1] transition-transform active:scale-90" title="Blau"></button>
+              <button type="button" onclick="setIconConfig({ bg: '#BF360C', accent: '#FFCCBC' })" class="w-8 h-8 rounded-full bg-[#BF360C] transition-transform active:scale-90" title="Orange"></button>
+              <button type="button" onclick="setIconConfig({ bg: '#212121', accent: '#80CBC4' })" class="w-8 h-8 rounded-full bg-[#212121] transition-transform active:scale-90" title="Anthrazit"></button>
+            </div>
+          </div>
+
+          <div>
+            <label for="icon-badge-text" class="block text-[11px] font-bold text-m3-onSurfaceVariant mb-1.5">Kürzel im Icon (max. 3)</label>
+            <input
+              type="text"
+              id="icon-badge-text"
+              maxlength="3"
+              placeholder="z. B. KZ"
+              oninput="setIconConfig({ label: this.value })"
+              class="w-full rounded-xl bg-m3-surfaceContainer px-3 py-1.5 text-sm font-bold text-m3-onSurface uppercase focus:outline-none focus:ring-2 focus:ring-m3-primary"
+            />
+          </div>
+        </div>
+
+        <p class="text-[11px] text-m3-onSurfaceVariant bg-m3-surfaceContainer/70 rounded-xl px-3 py-2 leading-relaxed">
+          <strong>Hinweis für Android:</strong> Nach einer Änderung des Icons die alte Verknüpfung vom Startbildschirm entfernen und in Chrome über <strong>⋮ → „Zum Startbildschirm hinzufügen“</strong> neu anlegen.
+        </p>
+      </div>
 
       <!-- Android Installation Card -->
       <div class="bg-white rounded-3xl p-5 shadow-sm border border-m3-surfaceContainerHigh space-y-3">
@@ -357,6 +410,129 @@
 
   <!-- ==================== MODALS & SNACKBAR ==================== -->
 
+  <!-- MODAL 1: Einsatz starten – Kundenname Abfrage -->
+  <div id="start-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-m3-primaryContainer text-m3-onPrimaryContainer flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined">business_center</span>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-m3-onSurface leading-tight">Einsatz starten – Kundenname</h3>
+            <p id="start-modal-time-hint" class="text-xs text-m3-primary font-semibold mt-0.5">Startzeit wird festgehalten...</p>
+          </div>
+        </div>
+        <button onclick="cancelStartModal()" class="p-2 rounded-full hover:bg-m3-surfaceContainer text-m3-onSurfaceVariant">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div>
+        <label for="start-customer-input" class="block text-xs font-bold text-m3-onSurfaceVariant mb-1.5">Für welchen Kunden arbeitest du? *</label>
+        <input
+          type="text"
+          id="start-customer-input"
+          onkeydown="if(event.key==='Enter'){ event.preventDefault(); confirmStartSession(); }"
+          placeholder="z. B. Müller GmbH, Baustelle Süd..."
+          class="w-full rounded-2xl bg-m3-surfaceContainer px-4 py-3.5 text-base font-medium text-m3-onSurface placeholder:text-m3-outline border-2 border-transparent focus:border-m3-primary focus:bg-white focus:outline-none transition-colors"
+        />
+        <p id="start-customer-error" class="hidden text-xs font-semibold text-m3-error mt-1.5">Bitte gib einen Kundennamen ein.</p>
+      </div>
+
+      <!-- Schnellauswahl-Chips der letzten Kunden -->
+      <div id="recent-customers-wrapper" class="hidden space-y-1.5">
+        <span class="block text-[11px] font-semibold text-m3-onSurfaceVariant">Zuletzt besuchte Kunden (1-Tipp):</span>
+        <div id="recent-customers-chips" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="cancelStartModal()" class="px-5 py-3 rounded-full text-sm font-semibold text-m3-onSurfaceVariant hover:bg-m3-surfaceContainer">
+          Abbrechen
+        </button>
+        <button onclick="confirmStartSession()" class="px-6 py-3 rounded-full text-sm font-bold bg-m3-primary text-m3-onPrimary shadow-md hover:bg-[#005757] active:scale-95 transition-all flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-lg">play_arrow</span>
+          <span>Einsatz starten</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Einsatz beenden – Tätigkeitsbericht Abfrage -->
+  <div id="stop-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-m3-errorContainer text-m3-onErrorContainer flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined">task_alt</span>
+        </div>
+        <div class="min-w-0 flex-1">
+          <h3 class="text-lg font-bold text-m3-onSurface leading-tight">Einsatz beenden – Was wurde erledigt?</h3>
+          <div class="flex flex-wrap items-center gap-2 mt-1">
+            <span id="stop-modal-customer" class="text-xs font-bold text-m3-onSurface bg-m3-surfaceContainer px-2.5 py-0.5 rounded-lg truncate max-w-[200px]">Kunde</span>
+            <span id="stop-modal-duration" class="text-xs font-mono font-bold text-m3-primary bg-m3-primaryContainer/60 px-2.5 py-0.5 rounded-lg">00:00:00</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label for="stop-activity-input" class="block text-xs font-bold text-m3-onSurfaceVariant mb-1.5">Durchgeführte Tätigkeiten *</label>
+        <textarea
+          id="stop-activity-input"
+          rows="3"
+          placeholder="Beschreibe kurz, was beim Kunden erledigt wurde..."
+          class="w-full rounded-2xl bg-m3-surfaceContainer px-4 py-3 text-sm text-m3-onSurface placeholder:text-m3-outline border-2 border-transparent focus:border-m3-primary focus:bg-white focus:outline-none transition-colors resize-none"
+        ></textarea>
+        <p id="stop-activity-error" class="hidden text-xs font-semibold text-m3-error mt-1">Bitte trage kurz ein, was erledigt wurde.</p>
+      </div>
+
+      <!-- Schnell-Bausteine zum Antippen -->
+      <div class="space-y-1.5">
+        <span class="block text-[11px] font-semibold text-m3-onSurfaceVariant">Schnell-Bausteine antippen:</span>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="appendActivityChip('Wartung')" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-m3-secondaryContainer/70 text-m3-onSecondaryContainer hover:bg-m3-secondaryContainer active:scale-95 transition-all">+ Wartung</button>
+          <button type="button" onclick="appendActivityChip('Reparatur')" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-m3-secondaryContainer/70 text-m3-onSecondaryContainer hover:bg-m3-secondaryContainer active:scale-95 transition-all">+ Reparatur</button>
+          <button type="button" onclick="appendActivityChip('Beratung')" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-m3-secondaryContainer/70 text-m3-onSecondaryContainer hover:bg-m3-secondaryContainer active:scale-95 transition-all">+ Beratung</button>
+          <button type="button" onclick="appendActivityChip('Montage')" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-m3-secondaryContainer/70 text-m3-onSecondaryContainer hover:bg-m3-secondaryContainer active:scale-95 transition-all">+ Montage</button>
+          <button type="button" onclick="appendActivityChip('Installation')" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-m3-secondaryContainer/70 text-m3-onSecondaryContainer hover:bg-m3-secondaryContainer active:scale-95 transition-all">+ Installation</button>
+        </div>
+      </div>
+
+      <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
+        <button onclick="resumeFromStopModal()" class="px-4 py-3 rounded-full text-xs sm:text-sm font-semibold text-m3-onSurfaceVariant hover:bg-m3-surfaceContainer text-center">
+          Weiterlaufen lassen
+        </button>
+        <button onclick="confirmStopSession()" class="px-6 py-3 rounded-full text-sm font-bold bg-m3-primary text-m3-onPrimary shadow-md hover:bg-[#005757] active:scale-95 transition-all flex items-center justify-center gap-1.5">
+          <span class="material-symbols-outlined text-lg">check</span>
+          <span>Einsatz speichern</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Aktiven Kundennamen während laufendem Einsatz korrigieren -->
+  <div id="active-customer-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl space-y-4">
+      <h3 class="text-lg font-bold text-m3-onSurface">Kundenname ändern</h3>
+      <div>
+        <label class="block text-xs font-semibold text-m3-onSurfaceVariant mb-1">Aktueller Kundenname</label>
+        <input
+          type="text"
+          id="active-customer-edit-input"
+          onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveActiveCustomerName(); }"
+          class="w-full rounded-2xl bg-m3-surfaceContainer px-4 py-3 text-sm font-medium text-m3-onSurface focus:outline-none focus:ring-2 focus:ring-m3-primary"
+        />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeActiveCustomerEditModal()" class="px-4 py-2.5 rounded-full text-sm font-semibold text-m3-onSurfaceVariant hover:bg-m3-surfaceContainer">
+          Abbrechen
+        </button>
+        <button onclick="saveActiveCustomerName()" class="px-5 py-2.5 rounded-full text-sm font-semibold bg-m3-primary text-m3-onPrimary">
+          Übernehmen
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Eintrag bearbeiten Modal -->
   <div id="edit-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
     <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 animate-fade-in">
@@ -370,18 +546,18 @@
       <input type="hidden" id="edit-entry-id" />
 
       <div>
-        <label class="block text-xs font-semibold text-m3-onSurfaceVariant mb-1">Kundenname / Titel</label>
+        <label class="block text-xs font-semibold text-m3-onSurfaceVariant mb-1">Kundenname</label>
         <input type="text" id="edit-customer" class="w-full rounded-2xl bg-m3-surfaceContainer px-4 py-3 text-sm text-m3-onSurface focus:outline-none focus:ring-2 focus:ring-m3-primary" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-m3-onSurfaceVariant mb-1">Tätigkeit (Was wurde erledigt)</label>
+        <textarea id="edit-note" rows="3" class="w-full rounded-2xl bg-m3-surfaceContainer px-4 py-3 text-sm text-m3-onSurface focus:outline-none focus:ring-2 focus:ring-m3-primary resize-none"></textarea>
       </div>
 
       <div>
         <label class="block text-xs font-semibold text-m3-onSurfaceVariant mb-1">Standort / Adresse</label>
         <input type="text" id="edit-address" class="w-full rounded-2xl bg-m3-surfaceContainer px-4 py-3 text-sm text-m3-onSurface focus:outline-none focus:ring-2 focus:ring-m3-primary" />
-      </div>
-
-      <div>
-        <label class="block text-xs font-semibold text-m3-onSurfaceVariant mb-1">Notiz</label>
-        <textarea id="edit-note" rows="3" class="w-full rounded-2xl bg-m3-surfaceContainer px-4 py-3 text-sm text-m3-onSurface focus:outline-none focus:ring-2 focus:ring-m3-primary resize-none"></textarea>
       </div>
 
       <div class="flex justify-end gap-2 pt-2">
@@ -425,46 +601,27 @@
   <script>
     // ==================== STATE & STORAGE KEYS ====================
     const STORAGE_KEYS = {
-      ACTIVE_SESSION: 'kzt_active_session_v1',
-      LOGS: 'kzt_logs_v1'
+      ACTIVE_SESSION: 'kzt_active_session_v2',
+      LOGS: 'kzt_logs_v2',
+      ICON_CONFIG: 'kzt_icon_config_v1'
+    };
+
+    let iconConfig = {
+      bg: '#006A6A',
+      accent: '#9CF1F0',
+      label: ''
     };
 
     let activeSession = null;
     let logs = [];
     let timerInterval = null;
     let snackbarTimeout = null;
-
-    // ==================== PWA MANIFEST GENERATOR ====================
-    function setupPWAManifest() {
-      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#006A6A"/><circle cx="256" cy="256" r="160" fill="none" stroke="#9CF1F0" stroke-width="32"/><path d="M256 160v104l72 44" fill="none" stroke="#FFFFFF" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-      const iconUrl = 'data:image/svg+xml;base64,' + btoa(iconSvg);
-
-      const manifest = {
-        name: 'Kunden-Zeiterfassung',
-        short_name: 'Kunden-Zeit',
-        description: 'Einfache Zeiterfassung und GPS-Standortprotokoll beim Kunden vor Ort.',
-        start_url: '.',
-        display: 'standalone',
-        background_color: '#F4FBF9',
-        theme_color: '#006A6A',
-        orientation: 'portrait',
-        icons: [
-          {
-            src: iconUrl,
-            sizes: '192x192 512x512',
-            type: 'image/svg+xml',
-            purpose: 'any maskable'
-          }
-        ]
-      };
-
-      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-      const manifestURL = URL.createObjectURL(manifestBlob);
-      document.getElementById('pwa-manifest').setAttribute('href', manifestURL);
-    }
+    let pendingStartDraft = null;
+    let pendingStopTimestamp = null;
 
     // ==================== INITIALISIERUNG ====================
     window.addEventListener('DOMContentLoaded', () => {
+      loadIconConfig();
       setupPWAManifest();
       updateHeaderDate();
       loadState();
@@ -476,10 +633,151 @@
       }
     });
 
+    // Stellt sicher, dass nach dem Entsperren des Displays sofort die exakte Zeit angezeigt wird
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && activeSession) {
+        updateLiveClock();
+        if (!timerInterval) {
+          timerInterval = setInterval(updateLiveClock, 250);
+        }
+      }
+    });
+
     function updateHeaderDate() {
       const now = new Date();
-      const options = { weekday: 'short', day: '2-digit', month: 'long', year: 'numeric' };
-      document.getElementById('header-date').textContent = now.toLocaleDateString('de-DE', options);
+      const options = { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' };
+      const headerDateEl = document.getElementById('header-date');
+      if (headerDateEl) {
+        headerDateEl.textContent = now.toLocaleDateString('de-DE', options);
+      }
+    }
+
+    function loadIconConfig() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEYS.ICON_CONFIG);
+        if (saved) {
+          iconConfig = { ...iconConfig, ...JSON.parse(saved) };
+        }
+        const labelInput = document.getElementById('icon-badge-text');
+        if (labelInput && iconConfig.label) {
+          labelInput.value = iconConfig.label;
+        }
+      } catch (e) {}
+    }
+
+    function setIconConfig(partial) {
+      iconConfig = { ...iconConfig, ...partial };
+      try {
+        localStorage.setItem(STORAGE_KEYS.ICON_CONFIG, JSON.stringify(iconConfig));
+      } catch (e) {}
+      setupPWAManifest();
+      showSnackbar('App-Icon aktualisiert');
+    }
+
+    function renderAppIconDataURL(size) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // Hintergrund mit sanftem Verlauf
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, iconConfig.bg);
+      grad.addColorStop(1, '#003737');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      // Uhren-Zifferblatt Kreis
+      const cx = size / 2;
+      const cy = iconConfig.label ? size * 0.43 : size * 0.5;
+      const r = size * 0.30;
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = iconConfig.accent;
+      ctx.lineWidth = size * 0.065;
+      ctx.stroke();
+
+      // Uhrzeiger
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r * 0.55);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx + r * 0.48, cy + r * 0.25);
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = size * 0.065;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      // Optionales Kürzel unten im Icon
+      const cleanLabel = (iconConfig.label || '').trim().toUpperCase().slice(0, 3);
+      if (cleanLabel) {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `bold ${Math.round(size * 0.17)}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(cleanLabel, cx, size * 0.84);
+      }
+
+      return canvas.toDataURL('image/png');
+    }
+
+    function setupPWAManifest() {
+      try {
+        const icon192 = renderAppIconDataURL(192);
+        const icon512 = renderAppIconDataURL(512);
+
+        // Vorschau-Canvas im Info-Tab aktualisieren
+        const previewCanvas = document.getElementById('icon-preview-canvas');
+        if (previewCanvas) {
+          const pCtx = previewCanvas.getContext('2d');
+          const img = new Image();
+          img.onload = () => {
+            pCtx.clearRect(0, 0, 96, 96);
+            pCtx.drawImage(img, 0, 0, 96, 96);
+          };
+          img.src = icon192;
+        }
+
+        const favLink = document.getElementById('app-favicon');
+        if (favLink) favLink.setAttribute('href', icon192);
+
+        const appleLink = document.getElementById('app-apple-icon');
+        if (appleLink) appleLink.setAttribute('href', icon192);
+
+        const baseUrl = window.location.href.split('#')[0];
+        const manifest = {
+          name: 'Kunden-Zeiterfassung',
+          short_name: 'Kunden-Zeit',
+          start_url: baseUrl,
+          scope: baseUrl.substring(0, baseUrl.lastIndexOf('/') + 1),
+          display: 'standalone',
+          background_color: '#F4FBF9',
+          theme_color: iconConfig.bg,
+          icons: [
+            {
+              src: icon192,
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any maskable'
+            },
+            {
+              src: icon512,
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any maskable'
+            }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const manifestUrl = URL.createObjectURL(blob);
+        const manifestLink = document.getElementById('pwa-manifest');
+        if (manifestLink) {
+          manifestLink.setAttribute('href', manifestUrl);
+        }
+      } catch (err) {
+        console.warn('PWA Manifest konnte nicht initialisiert werden:', err);
+      }
     }
 
     function loadState() {
@@ -492,8 +790,10 @@
         if (savedLogs) {
           logs = JSON.parse(savedLogs);
         }
-      } catch (e) {
-        console.error('Fehler beim Laden aus localStorage:', e);
+      } catch (err) {
+        console.error('Fehler beim Laden des Speicherstands:', err);
+        activeSession = null;
+        logs = [];
       }
     }
 
@@ -505,9 +805,9 @@
           localStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION);
         }
         localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(logs));
-      } catch (e) {
-        console.error('Fehler beim Speichern:', e);
-        showSnackbar('Speicherfehler im Browser');
+      } catch (err) {
+        console.error('Fehler beim Speichern:', err);
+        showSnackbar('Warnung: Lokaler Speicher voll oder blockiert');
       }
     }
 
@@ -515,54 +815,54 @@
     function fetchGPSPosition() {
       return new Promise((resolve) => {
         if (!('geolocation' in navigator)) {
-          resolve({ error: 'GPS wird vom Browser nicht unterstützt.' });
+          resolve({ error: 'GPS wird von diesem Browser nicht unterstützt.' });
           return;
         }
 
         navigator.geolocation.getCurrentPosition(
-          async (position) => {
-            const lat = position.coords.latitude;
-            const lng = position.coords.longitude;
-            const accuracy = Math.round(position.coords.accuracy);
-
+          async (pos) => {
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+            const mapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
             let address = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+
             try {
-              const response = await fetch(
+              const controller = new AbortController();
+              const timeoutId = setTimeout(() => controller.abort(), 5000);
+              const res = await fetch(
                 `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=de`,
-                { headers: { 'Accept': 'application/json' } }
+                { signal: controller.signal }
               );
-              if (response.ok) {
-                const data = await response.json();
+              clearTimeout(timeoutId);
+
+              if (res.ok) {
+                const data = await res.json();
                 if (data && data.address) {
-                  const a = data.address;
-                  const street = [a.road, a.house_number].filter(Boolean).join(' ');
-                  const city = a.city || a.town || a.village || a.municipality || '';
-                  const postcode = a.postcode || '';
-                  const parts = [street, [postcode, city].filter(Boolean).join(' ')].filter(Boolean);
-                  if (parts.length > 0) {
-                    address = parts.join(', ');
+                  const road = data.address.road || data.address.pedestrian || data.address.suburb || '';
+                  const house = data.address.house_number ? ' ' + data.address.house_number : '';
+                  const postcode = data.address.postcode || '';
+                  const city = data.address.city || data.address.town || data.address.village || data.address.municipality || '';
+                  const streetPart = (road + house).trim();
+                  const cityPart = (postcode + ' ' + city).trim();
+                  const combined = [streetPart, cityPart].filter(Boolean).join(', ');
+                  if (combined) {
+                    address = combined;
                   } else if (data.display_name) {
                     address = data.display_name.split(',').slice(0, 3).join(',');
                   }
                 }
               }
             } catch (geoErr) {
-              // Offline oder Rate-Limit: Fallback auf Koordinaten bleibt erhalten
+              // Offline oder Timeout -> Koordinaten bleiben als Fallback erhalten
             }
 
-            resolve({
-              lat,
-              lng,
-              accuracy,
-              address,
-              mapsUrl: `https://www.google.com/maps?q=${lat},${lng}`
-            });
+            resolve({ lat, lng, address, mapsUrl });
           },
           (err) => {
             let msg = 'Standort konnte nicht ermittelt werden.';
-            if (err.code === 1) msg = 'Standortberechtigung verweigert.';
-            if (err.code === 2) msg = 'GPS-Signal nicht verfügbar.';
-            if (err.code === 3) msg = 'Zeitüberschreitung bei GPS-Suche.';
+            if (err.code === 1) msg = 'Standortzugriff im Browser verweigert.';
+            else if (err.code === 2) msg = 'GPS-Signal aktuell nicht verfügbar.';
+            else if (err.code === 3) msg = 'GPS-Zeitüberschreitung.';
             resolve({ error: msg });
           },
           {
@@ -579,21 +879,22 @@
       const statusEl = document.getElementById('location-status');
       const mapLink = document.getElementById('location-map-link');
 
-      icon.classList.add('animate-spin');
+      if (icon) icon.classList.add('animate-spin');
       statusEl.textContent = 'Ermittle aktuellen GPS-Standort...';
 
       const loc = await fetchGPSPosition();
-      icon.classList.remove('animate-spin');
+
+      if (icon) icon.classList.remove('animate-spin');
 
       if (loc.error) {
         statusEl.textContent = loc.error;
         mapLink.classList.add('hidden');
-        showSnackbar(loc.error);
       } else {
-        statusEl.innerHTML = `<span class="font-semibold text-m3-onSurface">${escapeHTML(loc.address)}</span><br><span class="text-[11px] opacity-80">GPS: ${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)} (±${loc.accuracy}m)</span>`;
-        mapLink.href = loc.mapsUrl;
-        mapLink.classList.remove('hidden');
-
+        statusEl.innerHTML = `<span class="font-semibold text-m3-onSurface">${escapeHTML(loc.address)}</span><br><span class="text-[11px] opacity-80">Aktuelle Position (${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)})</span>`;
+        if (loc.mapsUrl) {
+          mapLink.href = loc.mapsUrl;
+          mapLink.classList.remove('hidden');
+        }
         if (activeSession) {
           activeSession.startLocation = loc;
           saveState();
@@ -602,55 +903,183 @@
       }
     }
 
-    // ==================== TIMER LOGIK (START / STOPP) ====================
-    async function handleMainAction() {
+    // ==================== TIMER LOGIK (START / STOPP MIT DIALOGEN) ====================
+    function handleMainAction() {
       if (!activeSession) {
-        await startTracking();
+        initiateStartFlow();
       } else {
-        await stopTracking();
+        initiateStopFlow();
       }
     }
 
-    async function startTracking() {
-      const now = Date.now();
-      const customerVal = document.getElementById('customer-input').value.trim();
-      const noteVal = document.getElementById('note-input').value.trim();
-
-      activeSession = {
-        id: 'sess_' + now,
-        startTime: now,
-        customer: customerVal,
-        note: noteVal,
+    // SCHRITT 1: Start geklickt -> Startzeit & GPS sofort erfassen, Kundenname-Modal öffnen
+    async function initiateStartFlow() {
+      const capturedStartTime = Date.now();
+      pendingStartDraft = {
+        startTime: capturedStartTime,
         startLocation: null
       };
 
-      saveState();
-      restoreRunningUI();
-      showSnackbar('Zeit gestartet – ermittle Standort...');
+      const timeStr = new Date(capturedStartTime).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      document.getElementById('start-modal-time-hint').textContent = `Startzeit erfasst: ${timeStr} Uhr • GPS wird ermittelt...`;
 
-      // GPS asynchron abrufen, damit der Timer sofort ohne Verzögerung losläuft
+      const input = document.getElementById('start-customer-input');
+      input.value = '';
+      document.getElementById('start-customer-error').classList.add('hidden');
+
+      renderRecentCustomerChips();
+      document.getElementById('start-modal').classList.remove('hidden');
+
+      // Fokus für sofortige Tastatur-Eingabe auf Android
+      setTimeout(() => input.focus(), 80);
+
+      // GPS parallel im Hintergrund abrufen
       const loc = await fetchGPSPosition();
-      if (activeSession) {
+      if (pendingStartDraft && pendingStartDraft.startTime === capturedStartTime) {
+        pendingStartDraft.startLocation = loc;
+        const hintEl = document.getElementById('start-modal-time-hint');
+        if (hintEl) {
+          hintEl.textContent = loc.error
+            ? `Startzeit: ${timeStr} Uhr • ${loc.error}`
+            : `Startzeit: ${timeStr} Uhr • Standort bereit`;
+        }
+      }
+      // Falls Nutzer bereits auf "Einsatz starten" geklickt hat, Standort direkt in activeSession nachtragen
+      if (activeSession && activeSession.startTime === capturedStartTime) {
         activeSession.startLocation = loc;
         saveState();
         updateLocationCardFromSession(loc);
       }
     }
 
-    async function stopTracking() {
+    function renderRecentCustomerChips() {
+      const wrapper = document.getElementById('recent-customers-wrapper');
+      const container = document.getElementById('recent-customers-chips');
+      const uniqueCustomers = [];
+
+      logs.forEach(entry => {
+        const name = (entry.customer || '').trim();
+        if (name && name !== 'Kundeneinsatz' && !uniqueCustomers.includes(name)) {
+          uniqueCustomers.push(name);
+        }
+      });
+
+      const recent = uniqueCustomers.slice(0, 5);
+      if (recent.length === 0) {
+        wrapper.classList.add('hidden');
+        return;
+      }
+
+      wrapper.classList.remove('hidden');
+      container.innerHTML = recent.map(name => `
+        <button
+          type="button"
+          onclick="selectCustomerChip('${escapeHTML(name).replace(/'/g, "\\'")}')"
+          class="px-3 py-1.5 rounded-full text-xs font-semibold bg-m3-primaryContainer/70 text-m3-onPrimaryContainer hover:bg-m3-primaryContainer active:scale-95 transition-all"
+        >
+          ${escapeHTML(name)}
+        </button>
+      `).join('');
+    }
+
+    function selectCustomerChip(name) {
+      const input = document.getElementById('start-customer-input');
+      input.value = name;
+      document.getElementById('start-customer-error').classList.add('hidden');
+      input.focus();
+    }
+
+    function cancelStartModal() {
+      pendingStartDraft = null;
+      document.getElementById('start-modal').classList.add('hidden');
+    }
+
+    function confirmStartSession() {
+      const input = document.getElementById('start-customer-input');
+      const customerName = input.value.trim();
+
+      if (!customerName) {
+        document.getElementById('start-customer-error').classList.remove('hidden');
+        input.focus();
+        return;
+      }
+
+      const startTime = pendingStartDraft ? pendingStartDraft.startTime : Date.now();
+      const startLocation = pendingStartDraft ? pendingStartDraft.startLocation : null;
+
+      activeSession = {
+        id: 'sess_' + startTime,
+        startTime: startTime,
+        customer: customerName,
+        startLocation: startLocation
+      };
+
+      pendingStartDraft = null;
+      document.getElementById('start-modal').classList.add('hidden');
+
+      saveState();
+      restoreRunningUI();
+      showSnackbar(`Einsatz bei „${customerName}“ gestartet`);
+    }
+
+    // SCHRITT 2: Stopp geklickt -> Exakte Endzeit festhalten, Tätigkeitsbericht abfragen
+    function initiateStopFlow() {
       if (!activeSession) return;
 
-      const endTime = Date.now();
-      const durationMs = Math.max(1000, endTime - activeSession.startTime);
+      pendingStopTimestamp = Date.now();
+      const elapsedMs = Math.max(1000, pendingStopTimestamp - activeSession.startTime);
 
-      // Aktuelle Textfelder nochmals übernehmen
-      const finalCustomer = document.getElementById('customer-input').value.trim() || 'Kundeneinsatz';
-      const finalNote = document.getElementById('note-input').value.trim();
+      document.getElementById('stop-modal-customer').textContent = activeSession.customer || 'Kundeneinsatz';
+      document.getElementById('stop-modal-duration').textContent = formatDurationHHMMSS(elapsedMs);
+
+      const textarea = document.getElementById('stop-activity-input');
+      textarea.value = '';
+      document.getElementById('stop-activity-error').classList.add('hidden');
+
+      document.getElementById('stop-modal').classList.remove('hidden');
+      setTimeout(() => textarea.focus(), 80);
+    }
+
+    function appendActivityChip(text) {
+      const textarea = document.getElementById('stop-activity-input');
+      const current = textarea.value.trim();
+      if (!current) {
+        textarea.value = text + ': ';
+      } else if (current.endsWith(',') || current.endsWith(':')) {
+        textarea.value = current + ' ' + text + ' ';
+      } else {
+        textarea.value = current + ', ' + text;
+      }
+      document.getElementById('stop-activity-error').classList.add('hidden');
+      textarea.focus();
+    }
+
+    function resumeFromStopModal() {
+      // Versehentlich auf Stopp gedrückt -> Timer läuft ab ursprünglichem startTime nahtlos weiter
+      pendingStopTimestamp = null;
+      document.getElementById('stop-modal').classList.add('hidden');
+      showSnackbar('Timer läuft weiter');
+    }
+
+    function confirmStopSession() {
+      if (!activeSession) return;
+
+      const textarea = document.getElementById('stop-activity-input');
+      const activityText = textarea.value.trim();
+
+      if (!activityText) {
+        document.getElementById('stop-activity-error').classList.remove('hidden');
+        textarea.focus();
+        return;
+      }
+
+      const endTime = pendingStopTimestamp || Date.now();
+      const durationMs = Math.max(1000, endTime - activeSession.startTime);
 
       const completedEntry = {
         id: 'entry_' + endTime,
-        customer: finalCustomer,
-        note: finalNote,
+        customer: activeSession.customer || 'Kundeneinsatz',
+        note: activityText,
         startTime: activeSession.startTime,
         endTime: endTime,
         durationMs: durationMs,
@@ -659,36 +1088,51 @@
 
       logs.unshift(completedEntry);
       activeSession = null;
+      pendingStopTimestamp = null;
       saveState();
 
-      // Timer UI zurücksetzen
+      document.getElementById('stop-modal').classList.add('hidden');
       clearInterval(timerInterval);
       timerInterval = null;
       resetIdleUI();
-
-      // Eingabefelder leeren für nächsten Kunden
-      document.getElementById('customer-input').value = '';
-      document.getElementById('note-input').value = '';
 
       renderLogs();
       updateLogBadge();
       showSnackbar('Einsatz im Protokoll gespeichert!');
     }
 
-    function saveDraftInputs() {
-      if (activeSession) {
-        activeSession.customer = document.getElementById('customer-input').value;
-        activeSession.note = document.getElementById('note-input').value;
-        saveState();
-      }
+    // Aktiven Kundennamen während laufender Zeit korrigieren
+    function openActiveCustomerEditModal() {
+      if (!activeSession) return;
+      const input = document.getElementById('active-customer-edit-input');
+      input.value = activeSession.customer || '';
+      document.getElementById('active-customer-modal').classList.remove('hidden');
+      setTimeout(() => input.focus(), 60);
+    }
+
+    function closeActiveCustomerEditModal() {
+      document.getElementById('active-customer-modal').classList.add('hidden');
+    }
+
+    function saveActiveCustomerName() {
+      if (!activeSession) return;
+      const newName = document.getElementById('active-customer-edit-input').value.trim();
+      if (!newName) return;
+
+      activeSession.customer = newName;
+      saveState();
+      document.getElementById('active-customer-name').textContent = newName;
+      closeActiveCustomerEditModal();
+      showSnackbar('Kundenname aktualisiert');
     }
 
     function restoreRunningUI() {
       if (!activeSession) return;
 
-      // Eingabefelder wiederherstellen
-      document.getElementById('customer-input').value = activeSession.customer || '';
-      document.getElementById('note-input').value = activeSession.note || '';
+      // Kundenname Banner anzeigen
+      document.getElementById('active-customer-name').textContent = activeSession.customer || 'Kundeneinsatz';
+      document.getElementById('active-customer-banner').classList.remove('hidden');
+      document.getElementById('background-safe-hint').classList.remove('hidden');
 
       // Button auf STOPP umstellen
       const btn = document.getElementById('main-action-btn');
@@ -721,7 +1165,7 @@
         document.getElementById('location-status').textContent = 'Ermittle GPS-Position...';
       }
 
-      // Live Ticker starten
+      // Live Ticker starten (berechnet immer Date.now() - startTime)
       updateLiveClock();
       if (timerInterval) clearInterval(timerInterval);
       timerInterval = setInterval(updateLiveClock, 250);
@@ -729,7 +1173,9 @@
 
     function resetIdleUI() {
       document.getElementById('live-timer').textContent = '00:00:00';
-      document.getElementById('active-start-info').innerHTML = '<span>Tippe auf Start, um Zeit &amp; Ort zu erfassen</span>';
+      document.getElementById('active-customer-banner').classList.add('hidden');
+      document.getElementById('background-safe-hint').classList.add('hidden');
+      document.getElementById('active-start-info').innerHTML = '<span>Tippe auf Start, um Kunden &amp; Ort zu erfassen</span>';
 
       const btn = document.getElementById('main-action-btn');
       btn.classList.remove('bg-m3-error', 'hover:bg-[#93000A]');
@@ -779,17 +1225,19 @@
       // Summen berechnen
       let totalMs = 0;
       let todayMs = 0;
+      let todayCount = 0;
       const todayStr = new Date().toDateString();
 
       logs.forEach(item => {
         totalMs += item.durationMs || 0;
         if (new Date(item.startTime).toDateString() === todayStr) {
           todayMs += item.durationMs || 0;
+          todayCount++;
         }
       });
 
       document.getElementById('total-duration-summary').textContent = formatDurationHours(totalMs);
-      document.getElementById('today-duration-summary').textContent = `Heute: ${formatDurationHours(todayMs)}`;
+      document.getElementById('today-duration-summary').textContent = `Heute: ${formatDurationHours(todayMs)} (${todayCount} ${todayCount === 1 ? 'Einsatz' : 'Einsätze'})`;
 
       // Filtern
       const filtered = logs.filter(item => {
@@ -839,6 +1287,13 @@
               </span>
             </div>
 
+            ${entry.note ? `
+              <div class="text-xs text-m3-onSurface bg-m3-primaryContainer/25 px-3.5 py-2.5 rounded-2xl border border-m3-primary/15 leading-relaxed">
+                <span class="font-bold text-m3-primary block text-[10px] uppercase tracking-wider mb-0.5">Erledigte Tätigkeit</span>
+                ${escapeHTML(entry.note)}
+              </div>
+            ` : ''}
+
             <!-- Zeitraum & Standort -->
             <div class="bg-m3-surfaceContainer/60 rounded-2xl p-3 space-y-2 text-xs">
               <div class="flex items-center gap-2 text-m3-onSurface">
@@ -859,12 +1314,6 @@
                 </div>
               </div>
             </div>
-
-            ${entry.note ? `
-              <p class="text-xs text-m3-onSurfaceVariant bg-m3-surface px-3 py-2 rounded-xl border border-m3-surfaceContainerHigh">
-                <strong class="text-m3-onSurface">Notiz:</strong> ${escapeHTML(entry.note)}
-              </p>
-            ` : ''}
 
             <!-- Aktionen -->
             <div class="flex justify-end gap-1 pt-1 border-t border-m3-surfaceContainer">
@@ -970,7 +1419,7 @@
         return;
       }
 
-      const headers = ['Datum', 'Kunde', 'Startzeit', 'Endzeit', 'Dauer (HH:MM:SS)', 'Dauer (Stunden dezimal)', 'Standort', 'Breitengrad', 'Laengengrad', 'Notiz'];
+      const headers = ['Datum', 'Kunde', 'Startzeit', 'Endzeit', 'Dauer', 'Taetigkeit', 'Adresse', 'Breitengrad', 'Laengengrad', 'Google_Maps_Link'];
       const rows = logs.map(entry => {
         const s = new Date(entry.startTime);
         const e = new Date(entry.endTime);
@@ -978,10 +1427,10 @@
         const startStr = s.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         const endStr = e.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         const durFormatted = formatDurationHHMMSS(entry.durationMs);
-        const durDecimal = (entry.durationMs / 3600000).toFixed(2).replace('.', ',');
         const address = entry.startLocation?.address || '';
         const lat = entry.startLocation?.lat ?? '';
         const lng = entry.startLocation?.lng ?? '';
+        const mapsUrl = entry.startLocation?.mapsUrl || '';
 
         return [
           dateStr,
@@ -989,11 +1438,11 @@
           startStr,
           endStr,
           durFormatted,
-          durDecimal,
+          entry.note || '',
           address,
           lat,
           lng,
-          entry.note || ''
+          mapsUrl
         ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(';');
       });
 
