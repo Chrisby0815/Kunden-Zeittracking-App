@@ -239,20 +239,32 @@
     <section id="view-log" class="hidden space-y-4">
 
       <!-- Zusammenfassung & Export Header -->
-      <div class="bg-m3-primaryContainer/50 rounded-3xl p-4 border border-m3-primary/20 flex items-center justify-between gap-3">
-        <div>
-          <p class="text-xs font-semibold text-m3-onPrimaryContainer/80 uppercase tracking-wider">Gesamtzeit erfasst</p>
-          <p id="total-duration-summary" class="text-2xl font-bold text-m3-onPrimaryContainer font-mono mt-0.5">00:00 Std.</p>
-          <p id="today-duration-summary" class="text-xs text-m3-onPrimaryContainer/80 mt-0.5">Heute: 00:00 Std. (0 Einsätze)</p>
-        </div>
+      <div class="bg-m3-primaryContainer/50 rounded-3xl p-4 border border-m3-primary/20 space-y-3">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold text-m3-onPrimaryContainer/80 uppercase tracking-wider">Gesamtzeit erfasst</p>
+            <p id="total-duration-summary" class="text-2xl font-bold text-m3-onPrimaryContainer font-mono mt-0.5">00:00 Std.</p>
+            <p id="today-duration-summary" class="text-xs text-m3-onPrimaryContainer/80 mt-0.5">Heute: 00:00 Std. (0 Einsätze)</p>
+          </div>
 
-        <button
-          onclick="exportToCSV()"
-          class="px-4 py-3 rounded-2xl bg-m3-primary text-m3-onPrimary font-semibold text-xs shadow-sm hover:bg-[#005757] active:scale-95 transition-all flex items-center gap-1.5 shrink-0"
-        >
-          <span class="material-symbols-outlined text-lg">download</span>
-          <span>CSV Export</span>
-        </button>
+          <div class="flex flex-col sm:flex-row gap-2 shrink-0">
+            <button
+              onclick="sendAllLogsByEmail()"
+              class="px-4 py-2.5 rounded-2xl bg-m3-primary text-m3-onPrimary font-semibold text-xs shadow-sm hover:bg-[#005757] active:scale-95 transition-all flex items-center justify-center gap-1.5"
+            >
+              <span class="material-symbols-outlined text-lg">mail</span>
+              <span>Per E-Mail</span>
+            </button>
+
+            <button
+              onclick="exportToCSV()"
+              class="px-4 py-2.5 rounded-2xl bg-white text-m3-primary border border-m3-primary/30 font-semibold text-xs shadow-sm hover:bg-m3-surfaceContainer active:scale-95 transition-all flex items-center justify-center gap-1.5"
+            >
+              <span class="material-symbols-outlined text-lg">download</span>
+              <span>CSV</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Such- & Filterleiste -->
@@ -276,6 +288,38 @@
 
     <!-- ==================== TAB 3: INFO / ANDROID APP ==================== -->
     <section id="view-info" class="hidden space-y-4">
+
+      <!-- E-Mail-Empfänger für schnellen Versand hinterlegen -->
+      <div class="bg-white rounded-3xl p-5 shadow-sm border border-m3-surfaceContainerHigh space-y-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-m3-primaryContainer text-m3-onPrimaryContainer flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined">forward_to_inbox</span>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-m3-onSurface">E-Mail-Empfänger festlegen</h2>
+            <p class="text-xs text-m3-onSurfaceVariant">Für den 1-Klick-Versand deiner Einsätze</p>
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <input
+            type="email"
+            id="default-email-input"
+            placeholder="z. B. buero@deine-firma.de"
+            class="flex-1 rounded-2xl bg-m3-surfaceContainer px-4 py-3 text-sm text-m3-onSurface placeholder:text-m3-outline focus:outline-none focus:ring-2 focus:ring-m3-primary"
+          />
+          <button
+            onclick="saveDefaultEmail()"
+            class="px-5 py-3 rounded-2xl bg-m3-primary text-m3-onPrimary text-xs font-bold shadow-sm hover:bg-[#005757] active:scale-95 transition-all shrink-0"
+          >
+            Speichern
+          </button>
+        </div>
+
+        <p class="text-[11px] text-m3-onSurfaceVariant leading-relaxed">
+          Beim Tippen auf <strong>„Per E-Mail“</strong> öffnet sich deine Android E-Mail-App (z. B. Gmail) bereits fertig ausgefüllt mit Empfänger, Betreff, Zeiten, Tätigkeiten und Google-Maps-Link.
+        </p>
+      </div>
 
       <!-- App-Icon für Android Startbildschirm anpassen -->
       <div class="bg-white rounded-3xl p-5 shadow-sm border border-m3-surfaceContainerHigh space-y-4">
@@ -603,7 +647,8 @@
     const STORAGE_KEYS = {
       ACTIVE_SESSION: 'kzt_active_session_v2',
       LOGS: 'kzt_logs_v2',
-      ICON_CONFIG: 'kzt_icon_config_v1'
+      ICON_CONFIG: 'kzt_icon_config_v1',
+      DEFAULT_EMAIL: 'kzt_default_email_v1'
     };
 
     let iconConfig = {
@@ -612,6 +657,7 @@
       label: ''
     };
 
+    let defaultEmail = '';
     let activeSession = null;
     let logs = [];
     let timerInterval = null;
@@ -621,6 +667,7 @@
 
     // ==================== INITIALISIERUNG ====================
     window.addEventListener('DOMContentLoaded', () => {
+      loadDefaultEmail();
       loadIconConfig();
       setupPWAManifest();
       updateHeaderDate();
@@ -650,6 +697,26 @@
       if (headerDateEl) {
         headerDateEl.textContent = now.toLocaleDateString('de-DE', options);
       }
+    }
+
+    function loadDefaultEmail() {
+      try {
+        defaultEmail = localStorage.getItem(STORAGE_KEYS.DEFAULT_EMAIL) || '';
+        const emailInput = document.getElementById('default-email-input');
+        if (emailInput && defaultEmail) {
+          emailInput.value = defaultEmail;
+        }
+      } catch (e) {}
+    }
+
+    function saveDefaultEmail() {
+      const emailInput = document.getElementById('default-email-input');
+      if (!emailInput) return;
+      defaultEmail = emailInput.value.trim();
+      try {
+        localStorage.setItem(STORAGE_KEYS.DEFAULT_EMAIL, defaultEmail);
+        showSnackbar(defaultEmail ? 'Standard-E-Mail gespeichert' : 'Standard-E-Mail entfernt');
+      } catch (e) {}
     }
 
     function loadIconConfig() {
@@ -1316,8 +1383,12 @@
             </div>
 
             <!-- Aktionen -->
-            <div class="flex justify-end gap-1 pt-1 border-t border-m3-surfaceContainer">
-              <button onclick="openEditModal('${entry.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-m3-primary hover:bg-m3-surfaceContainer flex items-center gap-1">
+            <div class="flex flex-wrap justify-end gap-1 pt-1 border-t border-m3-surfaceContainer">
+              <button onclick="sendSingleEntryByEmail('${entry.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-m3-primary hover:bg-m3-surfaceContainer flex items-center gap-1">
+                <span class="material-symbols-outlined text-base">mail</span>
+                <span>E-Mail</span>
+              </button>
+              <button onclick="openEditModal('${entry.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-m3-onSurfaceVariant hover:bg-m3-surfaceContainer flex items-center gap-1">
                 <span class="material-symbols-outlined text-base">edit</span>
                 <span>Bearbeiten</span>
               </button>
@@ -1333,8 +1404,9 @@
 
     function updateLogBadge() {
       const badge = document.getElementById('log-badge');
+      if (!badge) return;
       if (logs.length > 0) {
-        badge.textContent = logs.length > 99 ? '99+' : logs.length;
+        badge.textContent = logs.length > 99 ? '99+' : String(logs.length);
         badge.classList.remove('hidden');
       } else {
         badge.classList.add('hidden');
@@ -1348,9 +1420,8 @@
 
       document.getElementById('edit-entry-id').value = entry.id;
       document.getElementById('edit-customer').value = entry.customer || '';
-      document.getElementById('edit-address').value = entry.startLocation?.address || '';
       document.getElementById('edit-note').value = entry.note || '';
-
+      document.getElementById('edit-address').value = entry.startLocation?.address || '';
       document.getElementById('edit-modal').classList.remove('hidden');
     }
 
@@ -1360,13 +1431,19 @@
 
     function saveEditedEntry() {
       const id = document.getElementById('edit-entry-id').value;
-      const entry = logs.find(e => e.id === id);
-      if (!entry) return;
+      const idx = logs.findIndex(e => e.id === id);
+      if (idx === -1) return;
 
-      entry.customer = document.getElementById('edit-customer').value.trim() || 'Kundeneinsatz';
-      entry.note = document.getElementById('edit-note').value.trim();
-      if (!entry.startLocation) entry.startLocation = {};
-      entry.startLocation.address = document.getElementById('edit-address').value.trim() || 'Kein Standort';
+      const updatedCustomer = document.getElementById('edit-customer').value.trim() || 'Kundeneinsatz';
+      const updatedNote = document.getElementById('edit-note').value.trim();
+      const updatedAddress = document.getElementById('edit-address').value.trim();
+
+      logs[idx].customer = updatedCustomer;
+      logs[idx].note = updatedNote;
+      if (!logs[idx].startLocation) {
+        logs[idx].startLocation = {};
+      }
+      logs[idx].startLocation.address = updatedAddress || 'Kein Standort';
 
       saveState();
       renderLogs();
@@ -1391,11 +1468,11 @@
 
     function openClearAllModal() {
       if (logs.length === 0) {
-        showSnackbar('Protokoll ist bereits leer');
+        showSnackbar('Das Protokoll ist bereits leer');
         return;
       }
       document.getElementById('confirm-title').textContent = 'Alle Einträge löschen?';
-      document.getElementById('confirm-message').textContent = `Es werden alle ${logs.length} Einträge unwiderruflich gelöscht.`;
+      document.getElementById('confirm-message').textContent = `Es werden alle ${logs.length} gespeicherten Einsätze unwiderruflich gelöscht.`;
       const yesBtn = document.getElementById('confirm-yes-btn');
       yesBtn.onclick = () => {
         logs = [];
@@ -1403,7 +1480,7 @@
         renderLogs();
         updateLogBadge();
         closeConfirmModal();
-        showSnackbar('Alle Einträge gelöscht');
+        showSnackbar('Protokoll vollständig geleert');
       };
       document.getElementById('confirm-modal').classList.remove('hidden');
     }
@@ -1412,7 +1489,100 @@
       document.getElementById('confirm-modal').classList.add('hidden');
     }
 
-    // ==================== CSV EXPORT ====================
+    // ==================== E-MAIL VERSAND & CSV EXPORT ====================
+    function formatEntryForEmailBody(entry, index = null) {
+      const s = new Date(entry.startTime);
+      const e = new Date(entry.endTime);
+      const dateStr = s.toLocaleDateString('de-DE');
+      const startStr = s.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+      const endStr = e.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+      const durFormatted = formatDurationHHMMSS(entry.durationMs);
+      const address = entry.startLocation?.address || 'Kein Standort erfasst';
+      const mapsUrl = entry.startLocation?.mapsUrl || '';
+
+      const prefix = index !== null ? `${index + 1}. ` : '';
+      const lines = [
+        `${prefix}Kunde: ${entry.customer || 'Kundeneinsatz'}`,
+        `Datum: ${dateStr} (${startStr} – ${endStr} Uhr)`,
+        `Dauer: ${durFormatted}`,
+        `Tätigkeit: ${entry.note || '-'}`,
+        `Standort: ${address}`
+      ];
+      if (mapsUrl) {
+        lines.push(`Karte: ${mapsUrl}`);
+      }
+      return lines.join('\n');
+    }
+
+    function openMailApp(subject, body) {
+      const recipient = encodeURIComponent(defaultEmail || '');
+      const encSubject = encodeURIComponent(subject);
+      const encBody = encodeURIComponent(body);
+      window.location.href = `mailto:${recipient}?subject=${encSubject}&body=${encBody}`;
+    }
+
+    function sendSingleEntryByEmail(id) {
+      const entry = logs.find(e => e.id === id);
+      if (!entry) return;
+
+      const dateStr = new Date(entry.startTime).toLocaleDateString('de-DE');
+      const subject = `Kundeneinsatz: ${entry.customer || 'Einsatz'} (${dateStr})`;
+      const body = [
+        'Hallo,',
+        '',
+        'hier ist der Nachweis zum durchgeführten Kundeneinsatz:',
+        '',
+        formatEntryForEmailBody(entry),
+        '',
+        'Viele Grüße'
+      ].join('\n');
+
+      openMailApp(subject, body);
+      showSnackbar('E-Mail-App wird geöffnet...');
+    }
+
+    function sendAllLogsByEmail() {
+      const query = (document.getElementById('search-log-input')?.value || '').toLowerCase().trim();
+      const targetLogs = logs.filter(item => {
+        if (!query) return true;
+        const dateFormatted = new Date(item.startTime).toLocaleDateString('de-DE');
+        return (
+          (item.customer || '').toLowerCase().includes(query) ||
+          (item.note || '').toLowerCase().includes(query) ||
+          (item.startLocation?.address || '').toLowerCase().includes(query) ||
+          dateFormatted.includes(query)
+        );
+      });
+
+      if (targetLogs.length === 0) {
+        showSnackbar('Keine Einträge zum Versenden vorhanden');
+        return;
+      }
+
+      let totalMs = 0;
+      targetLogs.forEach(item => { totalMs += item.durationMs || 0; });
+
+      const todayStr = new Date().toLocaleDateString('de-DE');
+      const subject = `Zeiterfassung Protokoll (${targetLogs.length} Einsätze – Stand ${todayStr})`;
+      const entriesText = targetLogs.map((entry, idx) => formatEntryForEmailBody(entry, idx)).join('\n\n----------------------------------------\n\n');
+
+      const body = [
+        'Hallo,',
+        '',
+        `anbei die protokollierten Kundeneinsätze (${targetLogs.length} Einträge, Gesamtzeit: ${formatDurationHours(totalMs)}):`,
+        '',
+        '----------------------------------------',
+        '',
+        entriesText,
+        '',
+        '----------------------------------------',
+        'Viele Grüße'
+      ].join('\n');
+
+      openMailApp(subject, body);
+      showSnackbar('E-Mail-App wird geöffnet...');
+    }
+
     function exportToCSV() {
       if (logs.length === 0) {
         showSnackbar('Keine Einträge zum Exportieren vorhanden');
