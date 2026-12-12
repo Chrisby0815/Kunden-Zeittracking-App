@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#006A6A" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Kunden-Zeiterfassung</title>
+
+  <!-- Dynamisches PWA Manifest für Android "Zum Startbildschirm hinzufügen" -->
+  <link rel="manifest" id="pwa-manifest" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Roboto & Inter für authentisches Android Material 3 Feeling -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+
+  <!-- Material Symbols Outlined -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,0,0" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            m3: {
+              primary: '#006A6A',
+              onPrimary: '#FFFFFF',
+              primaryContainer: '#9CF1F0',
+              onPrimaryContainer: '#002020',
+              secondary: '#4A6363',
+              secondaryContainer: '#CCE8E7',
+              onSecondaryContainer: '#051F1F',
+              surface: '#F4FBF9',
+              surfaceContainer: '#E8EFEF',
+              surfaceContainerHigh: '#DCE4E4',
+              onSurface: '#161D1D',
+              onSurfaceVariant: '#3F4948',
+              outline: '#6F7979',
+              error: '#BA1A1A',
+              errorContainer: '#FFDAD6',
+              onErrorContainer: '#410002'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #F4FBF9;
+      color: #161D1D;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+      user-select: none;
+    }
+
+    .material-symbols-filled {
+      font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      70% { transform: scale(1.12); opacity: 0; }
+      100% { transform: scale(1.12); opacity: 0; }
+    }
+
+    .pulse-ring {
+      animation: pulseRing 2s infinite cubic-bezier(0.215, 0.61, 0.355, 1);
+    }
+
+    /* Custom Scrollbar für saubere Optik */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #BEC9C8;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col max-w-lg mx-auto bg-m3-surface shadow-xl relative select-none">
+
+  <!-- Android Top App Bar -->
+  <header class="sticky top-0 z-30 bg-m3-surface/95 backdrop-blur-md px-4 py-3.5 flex items-center justify-between border-b border-m3-surfaceContainerHigh">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-2xl bg-m3-primaryContainer text-m3-onPrimaryContainer flex items-center justify-center shadow-sm">
+        <span class="material-symbols-outlined">schedule</span>
+      </div>
+      <div>
+        <h1 class="text-lg font-bold tracking-tight text-m3-onSurface leading-tight">Kunden-Zeit</h1>
+        <p id="header-date" class="text-xs text-m3-onSurfaceVariant font-medium"></p>
+      </div>
+    </div>
+
+    <!-- Status Badge -->
+    <div id="status-badge" class="px-3 py-1 rounded-full text-xs font-semibold bg-m3-surfaceContainer text-m3-onSurfaceVariant flex items-center gap-1.5 transition-colors">
+      <span id="status-dot" class="w-2 h-2 rounded-full bg-m3-outline"></span>
+      <span id="status-text">Bereit</span>
+    </div>
+  </header>
+
+  <!-- Hauptbereich (Views) -->
+  <main class="flex-1 overflow-y-auto pb-28 px-4 pt-4">
+
+    <!-- ==================== TAB 1: TIMER ==================== -->
+    <section id="view-timer" class="space-y-5">
+
+      <!-- Timer Display Card -->
+      <div class="bg-white rounded-3xl p-6 shadow-sm border border-m3-surfaceContainerHigh flex flex-col items-center text-center relative overflow-hidden">
+        <span class="text-xs font-semibold uppercase tracking-wider text-m3-onSurfaceVariant mb-1">Aktuelle Einsatzdauer</span>
+
+        <!-- Live Timer -->
+        <div id="live-timer" class="font-mono text-5xl sm:text-6xl font-bold tracking-tight text-m3-onSurface my-2 tabular-nums">
+          00:00:00
+        </div>
+
+        <!-- Startzeit Info -->
+        <div id="active-start-info" class="text-sm text-m3-onSurfaceVariant min-h-[20px] flex items-center justify-center gap-1.5">
+          <span>Tippe auf Start, um Zeit &amp; Ort zu erfassen</span>
+        </div>
+
+        <!-- Großer Android Action Button (Start / Stopp) -->
+        <div class="mt-7 mb-2 relative flex items-center justify-center">
+          <div id="btn-pulse" class="hidden absolute inset-0 rounded-full bg-m3-error pulse-ring"></div>
+          <button
+            id="main-action-btn"
+            onclick="handleMainAction()"
+            class="relative z-10 w-44 h-44 rounded-full bg-m3-primary hover:bg-[#005757] active:scale-95 text-m3-onPrimary shadow-lg transition-all duration-200 flex flex-col items-center justify-center gap-1 cursor-pointer focus:outline-none focus:ring-4 focus:ring-m3-primaryContainer"
+          >
+            <span id="main-btn-icon" class="material-symbols-outlined text-5xl">play_arrow</span>
+            <span id="main-btn-label" class="text-xl font-bold tracking-wide">START</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Aktueller Standort Card -->
+      <div class="bg-m3-surfaceContainer rounded-3xl p-4 border border-m3-surfaceContainerHigh">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-m3-secondaryContainer text-m3-onSecondaryContainer flex items-center justify-center shrink-0 mt-0.5">
+              <span class="material-symbols-outlined">location_on</span>
+            </div>
+            <div>
+              <h2 class="text-sm font-bold text-m3-onSurface">Standort-Erfassung</h2>
+              <p id="location-status" class="text-xs text-m3-onSurfaceVariant mt-0.5 leading-relaxed">
+                Wird beim Starten automatisch per GPS ermittelt.
+              </p>
+              <a
+                id="location-map-link"
+                href="#"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="hidden inline-flex items-center gap-1 text-xs font-semibold text-m3-primary mt-1.5 hover:underline"
+              >
+                <span>Auf Google Maps prüfen</span>
+                <span class="material-symbols-outlined text-sm">open_in_new</span>
+              </a>
+            </div>
+          </div>
+          <button
+            onclick="refreshCurrentLocation()"
+            title="GPS jetzt aktualisieren"
+            class="p-2.5 rounded-full hover:bg-m3-surfaceContainerHigh active:scale-95 text-m3-onSurfaceVariant transition-colors"
+          >
+            <span id="gps-refresh-icon" class="material-symbols-outlined text-xl">my_location</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Kundenname & Notiz Eingabe -->
+      <div class="bg-white rounded-3xl p-5 shadow-sm border border-m3-surfaceContainerHigh space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-m3-onSurface flex items-center gap-2">
+            <span class="material-symbols-outlined text-m3-primary text-xl">business_center</span>
+            <span>Einsatzdetails (optional)</span>
+          </h2>
+          <span class="text-[11px] text-m3-onSurfaceVariant bg-m3-surfaceContainer px-2 py-0.5 rounded-full">Jederzeit änderbar</span>
+        </div>
+
+        <div>
+          <label for="customer-input" class="block text-xs font-semibold text-m3-onSurfaceVariant mb-1.5">Kundenname / Firma</label>
+          <div class="relative">
+            <input
+              type="text"
+              id="customer-input"
+              oninput="saveDraftInputs()"
+              placeholder="z. B. Müller GmbH oder Baustelle Nord"
+              class="w-full rounded-2xl bg-m3-surfaceContainer/70 border border-m3-outline/30 px-4 py-3 text-sm text-m3-onSurface placeholder:text-m3-outline focus:outline-none focus:border-m3-primary focus:bg-white transition-colors"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label for="note-input" class="block text-xs font-semibold text-m3-onSurfaceVariant mb-1.5">Tätigkeit / Notiz</label>
+          <textarea
+            id="note-input"
+            rows="2"
+            oninput="saveDraftInputs()"
+            placeholder="z. B. Wartung Anlage, Beratung vor Ort..."
+            class="w-full rounded-2xl bg-m3-surfaceContainer/70 border border-m3-outline/30 px-4 py-2.5 text-sm text-m3-onSurface placeholder:text-m3-outline focus:outline-none focus:border-m3-primary focus:bg-white transition-colors resize-none"
+          ></textarea>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== TAB 2: PROTOKOLL ==================== -->
+    <section id="view-log" class="hidden space-y-4">
+
+      <!-- Zusammenfassung & Export Header -->
+      <div class="bg-m3-primaryContainer/50 rounded-3xl p-4 border border-m3-primary/20 flex items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold text-m3-onPrimaryContainer/80 uppercase tracking-wider">Gesamtzeit erfasst</p>
+          <p id="total-duration-summary" class="text-2xl font-bold text-m3-onPrimaryContainer font-mono mt-0.5">00:00 Std.</p>
+          <p id="today-duration-summary" class="text-xs text-m3-onPrimaryContainer/80 mt-0.5">Heute: 00:00 Std.</p>
+        </div>
+
+        <button
+          onclick="exportToCSV()"
+          class="px-4 py-3 rounded-2xl bg-m3-primary text-m3-onPrimary font-semibold text-xs shadow-sm hover:bg-[#005757] active:scale-95 transition-all flex items-center gap-1.5 shrink-0"
+        >
+          <span class="material-symbols-outlined text-lg">download</span>
+          <span>CSV Export</span>
+        </button>
+      </div>
+
+      <!-- Such- & Filterleiste -->
+      <div class="relative">
+        <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-m3-outline text-xl">search</span>
+        <input
+          type="text"
+          id="search-log-input"
+          oninput="renderLogs()"
+          placeholder="Nach Kunde, Ort oder Datum suchen..."
+          class="w-full rounded-2xl bg-white border border-m3-surfaceContainerHigh pl-11 pr-4 py-3 text-sm text-m3-onSurface placeholder:text-m3-outline focus:outline-none focus:border-m3-primary"
+        />
+      </div>
+
+      <!-- Liste der protokollierten Einträge -->
+      <div id="log-list" class="space-y-3">
+        <!-- Wird per JS befüllt -->
+      </div>
+
+    </section>
+
+    <!-- ==================== TAB 3: INFO / ANDROID APP ==================== -->
+    <section id="view-info" class="hidden space-y-4">
+
+      <!-- Android Installation Card -->
+      <div class="bg-white rounded-3xl p-5 shadow-sm border border-m3-surfaceContainerHigh space-y-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-m3-primaryContainer text-m3-onPrimaryContainer flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined">install_mobile</span>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-m3-onSurface">Als Android-App installieren</h2>
+            <p class="text-xs text-m3-onSurfaceVariant">Direkt auf dem Startbildschirm ohne Play Store</p>
+          </div>
+        </div>
+
+        <div class="bg-m3-surfaceContainer rounded-2xl p-4 text-xs text-m3-onSurface space-y-2.5 leading-relaxed">
+          <p class="font-semibold text-m3-primary">So geht's in Google Chrome (Android):</p>
+          <ol class="list-decimal list-inside space-y-1.5 text-m3-onSurfaceVariant">
+            <li>Öffne diese Seite in <strong>Google Chrome</strong> auf deinem Android-Smartphone.</li>
+            <li>Tippe oben rechts auf das <strong>Drei-Punkte-Menü (⋮)</strong>.</li>
+            <li>Wähle <strong>„App installieren“</strong> oder <strong>„Zum Startbildschirm hinzufügen“</strong>.</li>
+            <li>Bestätige mit <strong>„Installieren“</strong>. Die App erscheint nun mit eigenem Icon auf deinem Startbildschirm!</li>
+          </ol>
+        </div>
+      </div>
+
+      <!-- Funktionsweise & Datenschutz -->
+      <div class="bg-white rounded-3xl p-5 shadow-sm border border-m3-surfaceContainerHigh space-y-3">
+        <h3 class="text-sm font-bold text-m3-onSurface flex items-center gap-2">
+          <span class="material-symbols-outlined text-m3-primary">shield_lock</span>
+          <span>Datenschutz &amp; Offline-Speicher</span>
+        </h3>
+        <p class="text-xs text-m3-onSurfaceVariant leading-relaxed">
+          Alle deine erfassten Zeiten, Kundennotizen und GPS-Koordinaten werden <strong>ausschließlich lokal auf deinem Smartphone</strong> (im Browser-Speicher) gesichert. Es werden keine Daten auf fremde Server hochgeladen.
+        </p>
+        <p class="text-xs text-m3-onSurfaceVariant leading-relaxed">
+          Lediglich zur Umwandlung deiner GPS-Koordinaten in eine lesbare Straßenadresse wird bei aktiver Internetverbindung eine anonyme Abfrage an OpenStreetMap (Nominatim) gesendet.
+        </p>
+      </div>
+
+      <!-- Gefahrenzone: Alle Daten löschen -->
+      <div class="bg-white rounded-3xl p-5 shadow-sm border border-m3-surfaceContainerHigh flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-bold text-m3-error">Protokoll zurücksetzen</h3>
+          <p class="text-xs text-m3-onSurfaceVariant">Alle gespeicherten Einträge dauerhaft löschen</p>
+        </div>
+        <button
+          onclick="openClearAllModal()"
+          class="px-4 py-2.5 rounded-2xl bg-m3-errorContainer text-m3-onErrorContainer text-xs font-bold hover:opacity-90 active:scale-95 transition-all"
+        >
+          Löschen
+        </button>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Android Bottom Navigation Bar (Material 3) -->
+  <nav class="fixed bottom-0 left-0 right-0 max-w-lg mx-auto bg-m3-surfaceContainer border-t border-m3-surfaceContainerHigh px-2 py-2 flex justify-around items-center z-30">
+    <button
+      onclick="switchTab('timer')"
+      id="nav-timer"
+      class="flex-1 flex flex-col items-center gap-1 py-1 text-m3-onSurface transition-colors"
+    >
+      <div id="pill-timer" class="px-5 py-1 rounded-full bg-m3-secondaryContainer text-m3-onSecondaryContainer transition-all">
+        <span class="material-symbols-outlined material-symbols-filled text-xl block">timer</span>
+      </div>
+      <span class="text-xs font-bold">Timer</span>
+    </button>
+
+    <button
+      onclick="switchTab('log')"
+      id="nav-log"
+      class="flex-1 flex flex-col items-center gap-1 py-1 text-m3-onSurfaceVariant transition-colors relative"
+    >
+      <div id="pill-log" class="px-5 py-1 rounded-full transition-all relative">
+        <span class="material-symbols-outlined text-xl block">history</span>
+        <span id="log-badge" class="hidden absolute -top-0.5 right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-m3-primary text-m3-onPrimary text-[10px] font-bold flex items-center justify-center">0</span>
+      </div>
+      <span class="text-xs font-medium">Protokoll</span>
+    </button>
+
+    <button
+      onclick="switchTab('info')"
+      id="nav-info"
+      class="flex-1 flex flex-col items-center gap-1 py-1 text-m3-onSurfaceVariant transition-colors"
+    >
+      <div id="pill-info" class="px-5 py-1 rounded-full transition-all">
+        <span class="material-symbols-outlined text-xl block">smartphone</span>
+      </div>
+      <span class="text-xs font-medium">App-Info</span>
+    </button>
+  </nav>
+
+  <!-- ==================== MODALS & SNACKBAR ==================== -->
+
+  <!-- Eintrag bearbeiten Modal -->
+  <div id="edit-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-m3-onSurface">Einsatz bearbeiten</h3>
+        <button onclick="closeEditModal()" class="p-2 rounded-full hover:bg-m3-surfaceContainer text-m3-onSurfaceVariant">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <input type="hidden" id="edit-entry-id" />
+
+      <div>
+        <label class="block text-xs font-semibold text-m3-onSurfaceVariant mb-1">Kundenname / Titel</label>
+        <input type="text" id="edit-customer" class="w-full rounded-2xl bg-m3-surfaceContainer px-4 py-3 text-sm text-m3-onSurface focus:outline-none focus:ring-2 focus:ring-m3-primary" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-m3-onSurfaceVariant mb-1">Standort / Adresse</label>
+        <input type="text" id="edit-address" class="w-full rounded-2xl bg-m3-surfaceContainer px-4 py-3 text-sm text-m3-onSurface focus:outline-none focus:ring-2 focus:ring-m3-primary" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-m3-onSurfaceVariant mb-1">Notiz</label>
+        <textarea id="edit-note" rows="3" class="w-full rounded-2xl bg-m3-surfaceContainer px-4 py-3 text-sm text-m3-onSurface focus:outline-none focus:ring-2 focus:ring-m3-primary resize-none"></textarea>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeEditModal()" class="px-5 py-2.5 rounded-full text-sm font-semibold text-m3-primary hover:bg-m3-surfaceContainer">
+          Abbrechen
+        </button>
+        <button onclick="saveEditedEntry()" class="px-6 py-2.5 rounded-full text-sm font-semibold bg-m3-primary text-m3-onPrimary shadow-sm hover:bg-[#005757]">
+          Speichern
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bestätigungs-Dialog (statt confirm()) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl space-y-4">
+      <div class="w-12 h-12 rounded-2xl bg-m3-errorContainer text-m3-onErrorContainer flex items-center justify-center">
+        <span class="material-symbols-outlined">delete_forever</span>
+      </div>
+      <div>
+        <h3 id="confirm-title" class="text-lg font-bold text-m3-onSurface">Eintrag löschen?</h3>
+        <p id="confirm-message" class="text-sm text-m3-onSurfaceVariant mt-1">Dieser Vorgang kann nicht rückgängig gemacht werden.</p>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeConfirmModal()" class="px-5 py-2.5 rounded-full text-sm font-semibold text-m3-onSurfaceVariant hover:bg-m3-surfaceContainer">
+          Abbrechen
+        </button>
+        <button id="confirm-yes-btn" class="px-5 py-2.5 rounded-full text-sm font-semibold bg-m3-error text-white hover:opacity-90">
+          Löschen
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Android Snackbar Toast -->
+  <div id="snackbar" class="fixed bottom-20 left-4 right-4 max-w-md mx-auto bg-[#2B3232] text-white px-4 py-3.5 rounded-2xl shadow-xl text-sm font-medium flex items-center justify-between gap-3 transform translate-y-24 opacity-0 transition-all duration-300 z-40 pointer-events-none">
+    <span id="snackbar-text">Gespeichert</span>
+    <span class="material-symbols-outlined text-m3-primaryContainer text-lg">check_circle</span>
+  </div>
+
+  <script>
+    // ==================== STATE & STORAGE KEYS ====================
+    const STORAGE_KEYS = {
+      ACTIVE_SESSION: 'kzt_active_session_v1',
+      LOGS: 'kzt_logs_v1'
+    };
+
+    let activeSession = null;
+    let logs = [];
+    let timerInterval = null;
+    let snackbarTimeout = null;
+
+    // ==================== PWA MANIFEST GENERATOR ====================
+    function setupPWAManifest() {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#006A6A"/><circle cx="256" cy="256" r="160" fill="none" stroke="#9CF1F0" stroke-width="32"/><path d="M256 160v104l72 44" fill="none" stroke="#FFFFFF" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      const iconUrl = 'data:image/svg+xml;base64,' + btoa(iconSvg);
+
+      const manifest = {
+        name: 'Kunden-Zeiterfassung',
+        short_name: 'Kunden-Zeit',
+        description: 'Einfache Zeiterfassung und GPS-Standortprotokoll beim Kunden vor Ort.',
+        start_url: '.',
+        display: 'standalone',
+        background_color: '#F4FBF9',
+        theme_color: '#006A6A',
+        orientation: 'portrait',
+        icons: [
+          {
+            src: iconUrl,
+            sizes: '192x192 512x512',
+            type: 'image/svg+xml',
+            purpose: 'any maskable'
+          }
+        ]
+      };
+
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const manifestURL = URL.createObjectURL(manifestBlob);
+      document.getElementById('pwa-manifest').setAttribute('href', manifestURL);
+    }
+
+    // ==================== INITIALISIERUNG ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      setupPWAManifest();
+      updateHeaderDate();
+      loadState();
+      renderLogs();
+      updateLogBadge();
+
+      if (activeSession) {
+        restoreRunningUI();
+      }
+    });
+
+    function updateHeaderDate() {
+      const now = new Date();
+      const options = { weekday: 'short', day: '2-digit', month: 'long', year: 'numeric' };
+      document.getElementById('header-date').textContent = now.toLocaleDateString('de-DE', options);
+    }
+
+    function loadState() {
+      try {
+        const savedSession = localStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION);
+        if (savedSession) {
+          activeSession = JSON.parse(savedSession);
+        }
+        const savedLogs = localStorage.getItem(STORAGE_KEYS.LOGS);
+        if (savedLogs) {
+          logs = JSON.parse(savedLogs);
+        }
+      } catch (e) {
+        console.error('Fehler beim Laden aus localStorage:', e);
+      }
+    }
+
+    function saveState() {
+      try {
+        if (activeSession) {
+          localStorage.setItem(STORAGE_KEYS.ACTIVE_SESSION, JSON.stringify(activeSession));
+        } else {
+          localStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION);
+        }
+        localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(logs));
+      } catch (e) {
+        console.error('Fehler beim Speichern:', e);
+        showSnackbar('Speicherfehler im Browser');
+      }
+    }
+
+    // ==================== GPS & REVERSE GEOCODING ====================
+    function fetchGPSPosition() {
+      return new Promise((resolve) => {
+        if (!('geolocation' in navigator)) {
+          resolve({ error: 'GPS wird vom Browser nicht unterstützt.' });
+          return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+          async (position) => {
+            const lat = position.coords.latitude;
+            const lng = position.coords.longitude;
+            const accuracy = Math.round(position.coords.accuracy);
+
+            let address = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+            try {
+              const response = await fetch(
+                `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=de`,
+                { headers: { 'Accept': 'application/json' } }
+              );
+              if (response.ok) {
+                const data = await response.json();
+                if (data && data.address) {
+                  const a = data.address;
+                  const street = [a.road, a.house_number].filter(Boolean).join(' ');
+                  const city = a.city || a.town || a.village || a.municipality || '';
+                  const postcode = a.postcode || '';
+                  const parts = [street, [postcode, city].filter(Boolean).join(' ')].filter(Boolean);
+                  if (parts.length > 0) {
+                    address = parts.join(', ');
+                  } else if (data.display_name) {
+                    address = data.display_name.split(',').slice(0, 3).join(',');
+                  }
+                }
+              }
+            } catch (geoErr) {
+              // Offline oder Rate-Limit: Fallback auf Koordinaten bleibt erhalten
+            }
+
+            resolve({
+              lat,
+              lng,
+              accuracy,
+              address,
+              mapsUrl: `https://www.google.com/maps?q=${lat},${lng}`
+            });
+          },
+          (err) => {
+            let msg = 'Standort konnte nicht ermittelt werden.';
+            if (err.code === 1) msg = 'Standortberechtigung verweigert.';
+            if (err.code === 2) msg = 'GPS-Signal nicht verfügbar.';
+            if (err.code === 3) msg = 'Zeitüberschreitung bei GPS-Suche.';
+            resolve({ error: msg });
+          },
+          {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 15000
+          }
+        );
+      });
+    }
+
+    async function refreshCurrentLocation() {
+      const icon = document.getElementById('gps-refresh-icon');
+      const statusEl = document.getElementById('location-status');
+      const mapLink = document.getElementById('location-map-link');
+
+      icon.classList.add('animate-spin');
+      statusEl.textContent = 'Ermittle aktuellen GPS-Standort...';
+
+      const loc = await fetchGPSPosition();
+      icon.classList.remove('animate-spin');
+
+      if (loc.error) {
+        statusEl.textContent = loc.error;
+        mapLink.classList.add('hidden');
+        showSnackbar(loc.error);
+      } else {
+        statusEl.innerHTML = `<span class="font-semibold text-m3-onSurface">${escapeHTML(loc.address)}</span><br><span class="text-[11px] opacity-80">GPS: ${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)} (±${loc.accuracy}m)</span>`;
+        mapLink.href = loc.mapsUrl;
+        mapLink.classList.remove('hidden');
+
+        if (activeSession) {
+          activeSession.startLocation = loc;
+          saveState();
+        }
+        showSnackbar('Standort aktualisiert');
+      }
+    }
+
+    // ==================== TIMER LOGIK (START / STOPP) ====================
+    async function handleMainAction() {
+      if (!activeSession) {
+        await startTracking();
+      } else {
+        await stopTracking();
+      }
+    }
+
+    async function startTracking() {
+      const now = Date.now();
+      const customerVal = document.getElementById('customer-input').value.trim();
+      const noteVal = document.getElementById('note-input').value.trim();
+
+      activeSession = {
+        id: 'sess_' + now,
+        startTime: now,
+        customer: customerVal,
+        note: noteVal,
+        startLocation: null
+      };
+
+      saveState();
+      restoreRunningUI();
+      showSnackbar('Zeit gestartet – ermittle Standort...');
+
+      // GPS asynchron abrufen, damit der Timer sofort ohne Verzögerung losläuft
+      const loc = await fetchGPSPosition();
+      if (activeSession) {
+        activeSession.startLocation = loc;
+        saveState();
+        updateLocationCardFromSession(loc);
+      }
+    }
+
+    async function stopTracking() {
+      if (!activeSession) return;
+
+      const endTime = Date.now();
+      const durationMs = Math.max(1000, endTime - activeSession.startTime);
+
+      // Aktuelle Textfelder nochmals übernehmen
+      const finalCustomer = document.getElementById('customer-input').value.trim() || 'Kundeneinsatz';
+      const finalNote = document.getElementById('note-input').value.trim();
+
+      const completedEntry = {
+        id: 'entry_' + endTime,
+        customer: finalCustomer,
+        note: finalNote,
+        startTime: activeSession.startTime,
+        endTime: endTime,
+        durationMs: durationMs,
+        startLocation: activeSession.startLocation || { address: 'Kein Standort erfasst' }
+      };
+
+      logs.unshift(completedEntry);
+      activeSession = null;
+      saveState();
+
+      // Timer UI zurücksetzen
+      clearInterval(timerInterval);
+      timerInterval = null;
+      resetIdleUI();
+
+      // Eingabefelder leeren für nächsten Kunden
+      document.getElementById('customer-input').value = '';
+      document.getElementById('note-input').value = '';
+
+      renderLogs();
+      updateLogBadge();
+      showSnackbar('Einsatz im Protokoll gespeichert!');
+    }
+
+    function saveDraftInputs() {
+      if (activeSession) {
+        activeSession.customer = document.getElementById('customer-input').value;
+        activeSession.note = document.getElementById('note-input').value;
+        saveState();
+      }
+    }
+
+    function restoreRunningUI() {
+      if (!activeSession) return;
+
+      // Eingabefelder wiederherstellen
+      document.getElementById('customer-input').value = activeSession.customer || '';
+      document.getElementById('note-input').value = activeSession.note || '';
+
+      // Button auf STOPP umstellen
+      const btn = document.getElementById('main-action-btn');
+      btn.classList.remove('bg-m3-primary', 'hover:bg-[#005757]');
+      btn.classList.add('bg-m3-error', 'hover:bg-[#93000A]');
+      document.getElementById('main-btn-icon').textContent = 'stop';
+      document.getElementById('main-btn-label').textContent = 'STOPP';
+      document.getElementById('btn-pulse').classList.remove('hidden');
+
+      // Status Badge oben
+      const badge = document.getElementById('status-badge');
+      badge.classList.remove('bg-m3-surfaceContainer', 'text-m3-onSurfaceVariant');
+      badge.classList.add('bg-m3-errorContainer', 'text-m3-onErrorContainer');
+      document.getElementById('status-dot').classList.remove('bg-m3-outline');
+      document.getElementById('status-dot').classList.add('bg-m3-error', 'animate-ping');
+      document.getElementById('status-text').textContent = 'Läuft';
+
+      // Startzeit anzeigen
+      const startDate = new Date(activeSession.startTime);
+      const timeStr = startDate.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      document.getElementById('active-start-info').innerHTML = `
+        <span class="material-symbols-outlined text-base text-m3-primary">schedule</span>
+        <span>Gestartet um <strong>${timeStr} Uhr</strong></span>
+      `;
+
+      // Standort anzeigen, falls schon vorhanden
+      if (activeSession.startLocation) {
+        updateLocationCardFromSession(activeSession.startLocation);
+      } else {
+        document.getElementById('location-status').textContent = 'Ermittle GPS-Position...';
+      }
+
+      // Live Ticker starten
+      updateLiveClock();
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(updateLiveClock, 250);
+    }
+
+    function resetIdleUI() {
+      document.getElementById('live-timer').textContent = '00:00:00';
+      document.getElementById('active-start-info').innerHTML = '<span>Tippe auf Start, um Zeit &amp; Ort zu erfassen</span>';
+
+      const btn = document.getElementById('main-action-btn');
+      btn.classList.remove('bg-m3-error', 'hover:bg-[#93000A]');
+      btn.classList.add('bg-m3-primary', 'hover:bg-[#005757]');
+      document.getElementById('main-btn-icon').textContent = 'play_arrow';
+      document.getElementById('main-btn-label').textContent = 'START';
+      document.getElementById('btn-pulse').classList.add('hidden');
+
+      const badge = document.getElementById('status-badge');
+      badge.classList.remove('bg-m3-errorContainer', 'text-m3-onErrorContainer');
+      badge.classList.add('bg-m3-surfaceContainer', 'text-m3-onSurfaceVariant');
+      document.getElementById('status-dot').classList.remove('bg-m3-error', 'animate-ping');
+      document.getElementById('status-dot').classList.add('bg-m3-outline');
+      document.getElementById('status-text').textContent = 'Bereit';
+
+      document.getElementById('location-status').textContent = 'Wird beim Starten automatisch per GPS ermittelt.';
+      document.getElementById('location-map-link').classList.add('hidden');
+    }
+
+    function updateLocationCardFromSession(loc) {
+      const statusEl = document.getElementById('location-status');
+      const mapLink = document.getElementById('location-map-link');
+
+      if (!loc || loc.error) {
+        statusEl.textContent = (loc && loc.error) ? loc.error : 'Standort nicht verfügbar.';
+        mapLink.classList.add('hidden');
+      } else {
+        statusEl.innerHTML = `<span class="font-semibold text-m3-onSurface">${escapeHTML(loc.address)}</span><br><span class="text-[11px] opacity-80">Erfasst bei Start (${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)})</span>`;
+        if (loc.mapsUrl) {
+          mapLink.href = loc.mapsUrl;
+          mapLink.classList.remove('hidden');
+        }
+      }
+    }
+
+    function updateLiveClock() {
+      if (!activeSession) return;
+      const elapsed = Math.max(0, Date.now() - activeSession.startTime);
+      document.getElementById('live-timer').textContent = formatDurationHHMMSS(elapsed);
+    }
+
+    // ==================== PROTOKOLL & VERLAUF ====================
+    function renderLogs() {
+      const container = document.getElementById('log-list');
+      const query = (document.getElementById('search-log-input')?.value || '').toLowerCase().trim();
+
+      // Summen berechnen
+      let totalMs = 0;
+      let todayMs = 0;
+      const todayStr = new Date().toDateString();
+
+      logs.forEach(item => {
+        totalMs += item.durationMs || 0;
+        if (new Date(item.startTime).toDateString() === todayStr) {
+          todayMs += item.durationMs || 0;
+        }
+      });
+
+      document.getElementById('total-duration-summary').textContent = formatDurationHours(totalMs);
+      document.getElementById('today-duration-summary').textContent = `Heute: ${formatDurationHours(todayMs)}`;
+
+      // Filtern
+      const filtered = logs.filter(item => {
+        if (!query) return true;
+        const dateFormatted = new Date(item.startTime).toLocaleDateString('de-DE');
+        return (
+          (item.customer || '').toLowerCase().includes(query) ||
+          (item.note || '').toLowerCase().includes(query) ||
+          (item.startLocation?.address || '').toLowerCase().includes(query) ||
+          dateFormatted.includes(query)
+        );
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 text-center border border-m3-surfaceContainerHigh space-y-2">
+            <div class="w-14 h-14 rounded-full bg-m3-surfaceContainer text-m3-outline flex items-center justify-center mx-auto">
+              <span class="material-symbols-outlined text-3xl">event_busy</span>
+            </div>
+            <p class="text-sm font-bold text-m3-onSurface">Keine Einträge vorhanden</p>
+            <p class="text-xs text-m3-onSurfaceVariant">Starte deinen ersten Kundeneinsatz im Timer-Tab.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(entry => {
+        const startObj = new Date(entry.startTime);
+        const endObj = new Date(entry.endTime);
+        const dateStr = startObj.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+        const startTimeStr = startObj.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+        const endTimeStr = endObj.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+        const durationBadge = formatDurationHHMMSS(entry.durationMs);
+
+        const address = entry.startLocation?.address || 'Kein Standort';
+        const hasMap = Boolean(entry.startLocation?.mapsUrl);
+
+        return `
+          <article class="bg-white rounded-3xl p-4 shadow-sm border border-m3-surfaceContainerHigh space-y-3 transition-all">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-[11px] font-semibold text-m3-onSurfaceVariant">${dateStr}</span>
+                <h3 class="text-base font-bold text-m3-onSurface leading-snug">${escapeHTML(entry.customer || 'Kundeneinsatz')}</h3>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-m3-primaryContainer text-m3-onPrimaryContainer font-mono text-xs font-bold shrink-0">
+                ${durationBadge}
+              </span>
+            </div>
+
+            <!-- Zeitraum & Standort -->
+            <div class="bg-m3-surfaceContainer/60 rounded-2xl p-3 space-y-2 text-xs">
+              <div class="flex items-center gap-2 text-m3-onSurface">
+                <span class="material-symbols-outlined text-base text-m3-primary">schedule</span>
+                <span><strong>${startTimeStr}</strong> bis <strong>${endTimeStr} Uhr</strong></span>
+              </div>
+
+              <div class="flex items-start gap-2 text-m3-onSurfaceVariant">
+                <span class="material-symbols-outlined text-base text-m3-primary shrink-0 mt-0.5">location_on</span>
+                <div class="flex-1 min-w-0">
+                  <p class="text-m3-onSurface font-medium break-words">${escapeHTML(address)}</p>
+                  ${hasMap ? `
+                    <a href="${entry.startLocation.mapsUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-m3-primary font-semibold mt-1 hover:underline">
+                      <span>In Google Maps öffnen</span>
+                      <span class="material-symbols-outlined text-xs">open_in_new</span>
+                    </a>
+                  ` : ''}
+                </div>
+              </div>
+            </div>
+
+            ${entry.note ? `
+              <p class="text-xs text-m3-onSurfaceVariant bg-m3-surface px-3 py-2 rounded-xl border border-m3-surfaceContainerHigh">
+                <strong class="text-m3-onSurface">Notiz:</strong> ${escapeHTML(entry.note)}
+              </p>
+            ` : ''}
+
+            <!-- Aktionen -->
+            <div class="flex justify-end gap-1 pt-1 border-t border-m3-surfaceContainer">
+              <button onclick="openEditModal('${entry.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-m3-primary hover:bg-m3-surfaceContainer flex items-center gap-1">
+                <span class="material-symbols-outlined text-base">edit</span>
+                <span>Bearbeiten</span>
+              </button>
+              <button onclick="openDeleteEntryModal('${entry.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-m3-error hover:bg-m3-errorContainer/40 flex items-center gap-1">
+                <span class="material-symbols-outlined text-base">delete</span>
+                <span>Löschen</span>
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function updateLogBadge() {
+      const badge = document.getElementById('log-badge');
+      if (logs.length > 0) {
+        badge.textContent = logs.length > 99 ? '99+' : logs.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    // ==================== BEARBEITEN & LÖSCHEN MODALS ====================
+    function openEditModal(id) {
+      const entry = logs.find(e => e.id === id);
+      if (!entry) return;
+
+      document.getElementById('edit-entry-id').value = entry.id;
+      document.getElementById('edit-customer').value = entry.customer || '';
+      document.getElementById('edit-address').value = entry.startLocation?.address || '';
+      document.getElementById('edit-note').value = entry.note || '';
+
+      document.getElementById('edit-modal').classList.remove('hidden');
+    }
+
+    function closeEditModal() {
+      document.getElementById('edit-modal').classList.add('hidden');
+    }
+
+    function saveEditedEntry() {
+      const id = document.getElementById('edit-entry-id').value;
+      const entry = logs.find(e => e.id === id);
+      if (!entry) return;
+
+      entry.customer = document.getElementById('edit-customer').value.trim() || 'Kundeneinsatz';
+      entry.note = document.getElementById('edit-note').value.trim();
+      if (!entry.startLocation) entry.startLocation = {};
+      entry.startLocation.address = document.getElementById('edit-address').value.trim() || 'Kein Standort';
+
+      saveState();
+      renderLogs();
+      closeEditModal();
+      showSnackbar('Änderungen gespeichert');
+    }
+
+    function openDeleteEntryModal(id) {
+      document.getElementById('confirm-title').textContent = 'Eintrag löschen?';
+      document.getElementById('confirm-message').textContent = 'Möchtest du diesen protokollierten Kundeneinsatz wirklich löschen?';
+      const yesBtn = document.getElementById('confirm-yes-btn');
+      yesBtn.onclick = () => {
+        logs = logs.filter(e => e.id !== id);
+        saveState();
+        renderLogs();
+        updateLogBadge();
+        closeConfirmModal();
+        showSnackbar('Eintrag gelöscht');
+      };
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function openClearAllModal() {
+      if (logs.length === 0) {
+        showSnackbar('Protokoll ist bereits leer');
+        return;
+      }
+      document.getElementById('confirm-title').textContent = 'Alle Einträge löschen?';
+      document.getElementById('confirm-message').textContent = `Es werden alle ${logs.length} Einträge unwiderruflich gelöscht.`;
+      const yesBtn = document.getElementById('confirm-yes-btn');
+      yesBtn.onclick = () => {
+        logs = [];
+        saveState();
+        renderLogs();
+        updateLogBadge();
+        closeConfirmModal();
+        showSnackbar('Alle Einträge gelöscht');
+      };
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
+
+    // ==================== CSV EXPORT ====================
+    function exportToCSV() {
+      if (logs.length === 0) {
+        showSnackbar('Keine Einträge zum Exportieren vorhanden');
+        return;
+      }
+
+      const headers = ['Datum', 'Kunde', 'Startzeit', 'Endzeit', 'Dauer (HH:MM:SS)', 'Dauer (Stunden dezimal)', 'Standort', 'Breitengrad', 'Laengengrad', 'Notiz'];
+      const rows = logs.map(entry => {
+        const s = new Date(entry.startTime);
+        const e = new Date(entry.endTime);
+        const dateStr = s.toLocaleDateString('de-DE');
+        const startStr = s.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const endStr = e.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const durFormatted = formatDurationHHMMSS(entry.durationMs);
+        const durDecimal = (entry.durationMs / 3600000).toFixed(2).replace('.', ',');
+        const address = entry.startLocation?.address || '';
+        const lat = entry.startLocation?.lat ?? '';
+        const lng = entry.startLocation?.lng ?? '';
+
+        return [
+          dateStr,
+          entry.customer || '',
+          startStr,
+          endStr,
+          durFormatted,
+          durDecimal,
+          address,
+          lat,
+          lng,
+          entry.note || ''
+        ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(';');
+      });
+
+      // UTF-8 BOM für korrekte Umlaute in Excel
+      const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      const todayFile = new Date().toISOString().slice(0, 10);
+      link.setAttribute('href', url);
+      link.setAttribute('download', `Kunden_Zeiterfassung_${todayFile}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showSnackbar('CSV-Datei heruntergeladen');
+    }
+
+    // ==================== NAVIGATION & HILFSFUNKTIONEN ====================
+    function switchTab(tabName) {
+      const views = ['timer', 'log', 'info'];
+      views.forEach(v => {
+        const viewEl = document.getElementById(`view-${v}`);
+        const navBtn = document.getElementById(`nav-${v}`);
+        const pill = document.getElementById(`pill-${v}`);
+        const icon = pill.querySelector('.material-symbols-outlined');
+        const label = navBtn.querySelector('span:last-child');
+
+        if (v === tabName) {
+          viewEl.classList.remove('hidden');
+          navBtn.classList.remove('text-m3-onSurfaceVariant');
+          navBtn.classList.add('text-m3-onSurface');
+          pill.classList.add('bg-m3-secondaryContainer', 'text-m3-onSecondaryContainer');
+          icon.classList.add('material-symbols-filled');
+          label.classList.replace('font-medium', 'font-bold');
+        } else {
+          viewEl.classList.add('hidden');
+          navBtn.classList.remove('text-m3-onSurface');
+          navBtn.classList.add('text-m3-onSurfaceVariant');
+          pill.classList.remove('bg-m3-secondaryContainer', 'text-m3-onSecondaryContainer');
+          icon.classList.remove('material-symbols-filled');
+          label.classList.replace('font-bold', 'font-medium');
+        }
+      });
+
+      if (tabName === 'log') {
+        renderLogs();
+      }
+    }
+
+    function formatDurationHHMMSS(ms) {
+      const totalSeconds = Math.floor(ms / 1000);
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      return [hours, minutes, seconds].map(n => String(n).padStart(2, '0')).join(':');
+    }
+
+    function formatDurationHours(ms) {
+      const totalMinutes = Math.floor(ms / 60000);
+      const hours = Math.floor(totalMinutes / 60);
+      const minutes = totalMinutes % 60;
+      return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')} Std.`;
+    }
+
+    function showSnackbar(message) {
+      const snackbar = document.getElementById('snackbar');
+      document.getElementById('snackbar-text').textContent = message;
+
+      snackbar.classList.remove('translate-y-24', 'opacity-0');
+      snackbar.classList.add('translate-y-0', 'opacity-100');
+
+      if (snackbarTimeout) clearTimeout(snackbarTimeout);
+      snackbarTimeout = setTimeout(() => {
+        snackbar.classList.remove('translate-y-0', 'opacity-100');
+        snackbar.classList.add('translate-y-24', 'opacity-0');
+      }, 3000);
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>
